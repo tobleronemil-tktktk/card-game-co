@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>みんなであそぶ！カードゲーム集</title>
+<style>
+  :root{--bg:#fff7ed;--card:#fff;--ink:#1e293b;--accent:#f97316;--ok:#16a34a;--ng:#dc2626;--muted:#64748b;--blue:#2563eb}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
+  .screen{display:none;height:100dvh;flex-direction:column;padding:12px 14px;gap:10px}
+  .screen.active{display:flex}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+  .title{font-size:18px;font-weight:900;margin:0}
+  .btn{border:0;border-radius:16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 0 rgba(0,0,0,.14);transition:transform .06s}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.14)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-sm{padding:8px 12px;font-size:13px;border-radius:12px;background:#e2e8f0;color:var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.12)}
+  .btn-gray{background:#cbd5e1;color:#334155;font-size:15px;padding:11px 16px;border-radius:14px;width:100%}
+  .btn-pri{background:var(--accent);color:#fff;font-size:19px;height:58px;width:100%}
+  .btn-blue{background:var(--blue);color:#fff;font-size:18px;height:54px;width:100%}
+  .btn-ok{background:var(--ok);color:#fff;font-size:56px;height:96px;flex:1}
+  .btn-ng{background:var(--ng);color:#fff;font-size:56px;height:96px;flex:1}
+  .scroll{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+  .panel{background:var(--card);border-radius:20px;padding:14px;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+  .row{display:flex;gap:8px;align-items:center}
+  input[type=text]{flex:1;padding:11px 14px;border:2px solid #cbd5e1;border-radius:14px;font-size:16px;font-weight:700;min-width:0}
+  .badge{background:#ffedd5;color:#c2410c;font-weight:900;padding:8px 12px;border-radius:14px;white-space:nowrap;font-size:15px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#f1f5f9;border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+  .chip button{border:0;background:none;font-weight:900;color:#64748b;cursor:pointer;padding:0;font-size:16px}
+  .game-grid{display:grid;grid-template-columns:1fr;gap:10px}
+  .game-card{background:#fff;border:3px solid #fed7aa;border-radius:22px;padding:16px;text-align:left;cursor:pointer;box-shadow:0 5px 0 #fdba74}
+  .game-card strong{display:block;font-size:20px}
+  .game-card span{font-size:13px;color:var(--muted)}
+  .big-box{flex:1;background:#fff;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:12px;border:3px solid #fed7aa}
+  .big-word{font-size:52px;font-weight:900;line-height:1.15}
+  .sub{font-size:19px;font-weight:800;color:#ea580c}
+  .footer{flex-shrink:0;display:flex;gap:10px;padding-bottom:env(safe-area-inset-bottom,4px)}
+  .grid-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .pick-btn{padding:14px 10px;border-radius:16px;border:2px solid #cbd5e1;background:#fff;font-size:16px;font-weight:900;cursor:pointer;text-align:center}
+  .pick-btn.picked{background:#fef3c7;border-color:#f59e0b}
+  .score-pill{background:#fef08a;color:#854d0e;padding:5px 10px;border-radius:999px;font-weight:900;font-size:13px;white-space:nowrap}
+  .scene-item{background:#fff;border:2px solid #fed7aa;border-radius:14px;padding:10px 12px;font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center}
+  .scene-num{background:#f97316;color:#fff;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  .ito-theme-card{background:linear-gradient(135deg,#fff7ed,#ffedd5);border:3px solid #f97316;border-radius:22px;padding:18px 16px;text-align:center;flex-shrink:0;cursor:pointer;box-shadow:0 4px 10px rgba(249,115,22,.15)}
+  .ito-theme-text{font-size:32px;font-weight:900;color:#c2410c;line-height:1.25;margin-top:4px}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal-bg.active{display:flex}
+  .modal{background:#fff;border-radius:24px;padding:20px;width:100%;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+
+<!-- メニュー画面 -->
+<section id="s-menu" class="screen active">
+  <div class="top">
+    <h1 class="title">🎮 カードゲーム集</h1>
+    <div class="row">
+      <button class="btn btn-sm" id="btn-bgm" onclick="toggleBgm()">🎵 BGM:ON</button>
+      <button class="btn btn-sm" id="btn-voice" onclick="toggleVoice()">🔊 声:ON</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <input id="player-input" type="text" placeholder="なまえをいれる" maxlength="10" onkeydown="if(event.key==='Enter')addPlayer()">
+      <button class="btn btn-sm" style="background:#f97316;color:#fff;padding:11px 14px" onclick="addPlayer()">追加</button>
+      <span id="player-count" class="badge">× 3</span>
+    </div>
+    <div id="player-chips" class="chips" style="margin-top:10px"></div>
+  </div>
+
+  <div class="scroll game-grid">
+    <button class="game-card" onclick="openHaa()">
+      <strong>1. はぁって言うゲーム</strong>
+      <span>お題を見て表現→みんなで相談して答えを1つ回答（点数なし）</span>
+    </button>
+    <button class="game-card" onclick="openBobjiten()">
+      <strong>2. ボブジテン</strong>
+      <span>お題の名前を言わないように説明！○で+100点・×は音だけ継続</span>
+    </button>
+    <button class="game-card" onclick="openIto()">
+      <strong>3. ito（イト）</strong>
+      <span>数字割り当て→テーマ発表（音声あり）→小さい順に並べよう</span>
+    </button>
+  </div>
+</section>
+
+<!-- 1. はぁって言うゲーム -->
+<section id="s-haa" class="screen">
+  <div class="top">
+    <span class="title">はぁって言うゲーム</span>
+    <button class="btn btn-sm" onclick="askResetTitle()">タイトル</button>
+  </div>
+  <div id="haa-body" class="scroll"></div>
+  <div id="haa-footer" class="footer"></div>
+</section>
+
+<!-- 2. ボブジテン -->
+<section id="s-bobjiten" class="screen">
+  <div class="top">
+    <span class="title" id="bob-title">ボブジテン</span>
+    <div class="row">
+      <span id="bob-round-pill" class="score-pill">R1</span>
+      <button class="btn btn-sm" onclick="askResetTitle()">タイトル</button>
+    </div>
+  </div>
+  <div id="bob-body" class="scroll"></div>
+  <div id="bob-footer" class="footer"></div>
+</section>
+
+<!-- 3. ito（イト） -->
+<section id="s-ito" class="screen">
+  <div class="top">
+    <span class="title">ito</span>
+    <div class="row">
+      <span id="ito-score" class="score-pill">0てん</span>
+      <button class="btn btn-sm" onclick="askResetTitle()">タイトル</button>
+    </div>
+  </div>
+  <div id="ito-theme-wrap" class="ito-theme-card" style="display:none" onclick="speakThemeWithPause(itoTheme)">
+    <div style="font-size:13px;font-weight:900;color:#ea580c">テーマ（タップでよみあげ）</div>
+    <div id="ito-theme" class="ito-theme-text"></div>
+  </div>
+  <div id="ito-theme-ctl" style="display:none;justify-content:flex-end;flex-shrink:0">
+    <button class="btn btn-sm" onclick="rollItoTheme(true)">🔄 べつのテーマ</button>
+  </div>
+  <div id="ito-body" class="scroll"></div>
+  <div id="ito-footer" class="footer"></div>
+</section>
+
+<!-- タイトルに戻る確認モーダル -->
+<div id="modal-reset" class="modal-bg">
+  <div class="modal">
+    <div style="font-size:20px;font-weight:900">タイトルに もどりますか？</div>
+    <div style="font-size:14px;color:var(--muted)">げんざいの ゲームを リセットして、さんかしゃ・ゲームえらび がめんに もどります。</div>
+    <div class="row">
+      <button class="btn btn-gray" onclick="closeResetModal()">つづける</button>
+      <button class="btn btn-pri" style="height:48px;font-size:16px" onclick="confirmResetTitle()">もどる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 共通 ==========
+let players = ["たろう","はなこ","けんた"];
+let voiceOn = true;
+let bgmOn = true;
+let audioCtx = null;
+let bgmTimer = null;
+let themePauseTimer = null;
+
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if(audioCtx.state === "suspended") audioCtx.resume();
+}
+function toggleVoice(){
+  voiceOn = !voiceOn;
+  document.getElementById("btn-voice").textContent = "🔊 声:" + (voiceOn ? "ON" : "OFF");
+}
+function toggleBgm(){
+  bgmOn = !bgmOn;
+  document.getElementById("btn-bgm").textContent = "🎵 BGM:" + (bgmOn ? "ON" : "OFF");
+  if(bgmOn && document.getElementById("s-menu").classList.contains("active")) startBgm();
+  else stopBgm();
+}
+
+// Switch版リズム天国スタート風シャッフルBGM（完全オフライン Web Audio API）
+let bgmStep = 0;
+const BGM_MELODY = [
+  523.25, 0, 659.25, 783.99,  0, 659.25, 880.00, 783.99,
+  587.33, 0, 739.99, 880.00,  0, 987.77, 880.00, 783.99
+];
+const BGM_BASS = [130.81,130.81,164.81,196.00, 146.83,146.83,185.00,196.00];
+function playClap(t){
+  const bufSize = audioCtx.sampleRate * 0.06;
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++) data[i] = (Math.random()*2-1) * Math.exp(-i/(bufSize*0.35));
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = "bandpass"; filt.frequency.value = 1400; filt.Q.value = 1.2;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+function startBgm(){
+  stopBgm();
+  if(!bgmOn) return;
+  ensureAudio();
+  const baseMs = 155;
+  const tick = ()=>{
+    if(!bgmOn || !document.getElementById("s-menu").classList.contains("active")) return;
+    const t = audioCtx.currentTime;
+    const step = bgmStep % 16;
+    const freq = BGM_MELODY[step];
+    if(freq > 0){
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle"; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.07, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.13);
+    }
+    if(step % 2 === 0){
+      const b = audioCtx.createOscillator(), bg = audioCtx.createGain();
+      b.type = "sine"; b.frequency.setValueAtTime(BGM_BASS[(step/2)%BGM_BASS.length], t);
+      bg.gain.setValueAtTime(0.085, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      b.connect(bg); bg.connect(audioCtx.destination);
+      b.start(t); b.stop(t + 0.19);
+    }
+    if(step % 4 === 2) playClap(t);
+    bgmStep++;
+    const swing = (step % 2 === 0) ? baseMs * 1.18 : baseMs * 0.82;
+    bgmTimer = setTimeout(tick, swing);
+  };
+  tick();
+}
+function stopBgm(){ if(bgmTimer){ clearTimeout(bgmTimer); bgmTimer = null; } }
+
+// 前回の玩具早押し風SE（○：ピンポーン♪、×：ブッブー！）
+function playBobOk(){
+  ensureAudio();
+  const t = audioCtx.currentTime;
+  [[1318.51,0,0.14],[1046.50,0.15,0.42]].forEach(([f,d,dur])=>{
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(f, t+d);
+    g.gain.setValueAtTime(0.38, t+d);
+    g.gain.exponentialRampToValueAtTime(0.001, t+d+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t+d); o.stop(t+d+dur+0.02);
+  });
+}
+function playBobNg(){
+  ensureAudio();
+  const t = audioCtx.currentTime;
+  [[0,0.13],[0.18,0.26]].forEach(([d,dur])=>{
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(150, t+d);
+    g.gain.setValueAtTime(0.26, t+d);
+    g.gain.exponentialRampToValueAtTime(0.001, t+d+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t+d); o.stop(t+d+dur+0.02);
+  });
+}
+function playItoWin(){
+  ensureAudio();
+  [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+    const t = audioCtx.currentTime + i*0.1;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(0.30,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.25);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.26);
+  });
+}
+
+function normalizeTextForSpeech(text){
+  return String(text)
+    .replace(/はぁ？/g, "ハァー？")
+    .replace(/はあ？/g, "ハァー？")
+    .replace(/はぁ/g, "ハァー")
+    .replace(/はあ/g, "ハァー");
+}
+// 3.itoと同じ声色（pitch=2.0, rate=1.2, 日本語女性優先）
+function speak(text){
+  if(!voiceOn || !("speechSynthesis" in window)) return;
+  if(themePauseTimer){ clearTimeout(themePauseTimer); themePauseTimer = null; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(normalizeTextForSpeech(text));
+  u.lang = "ja-JP";
+  u.pitch = 2.0;
+  u.rate = 1.2;
+  const voices = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("ja"));
+  const fem = voices.find(v=>/kyoko|haruka|nanami|ayumi|o-ren|female/i.test(v.name));
+  if(fem) u.voice = fem;
+  speechSynthesis.speak(u);
+}
+// 「テーマは、、、（ワンテンポおいて）○○」
+function speakThemeWithPause(themeText){
+  if(!voiceOn || !("speechSynthesis" in window)) return;
+  if(themePauseTimer){ clearTimeout(themePauseTimer); themePauseTimer = null; }
+  speechSynthesis.cancel();
+  const voices = speechSynthesis.getVoices().filter(v=>v.lang.startsWith("ja"));
+  const fem = voices.find(v=>/kyoko|haruka|nanami|ayumi|o-ren|female/i.test(v.name));
+
+  const u1 = new SpeechSynthesisUtterance("テーマは、");
+  u1.lang = "ja-JP"; u1.pitch = 2.0; u1.rate = 1.15;
+  if(fem) u1.voice = fem;
+
+  const u2 = new SpeechSynthesisUtterance(normalizeTextForSpeech(themeText));
+  u2.lang = "ja-JP"; u2.pitch = 2.0; u2.rate = 1.2;
+  if(fem) u2.voice = fem;
+
+  u1.onend = ()=>{
+    themePauseTimer = setTimeout(()=> speechSynthesis.speak(u2), 650);
+  };
+  speechSynthesis.speak(u1);
+}
+
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  if(id==="s-menu") startBgm(); else stopBgm();
+}
+function askResetTitle(){ document.getElementById("modal-reset").classList.add("active"); }
+function closeResetModal(){ document.getElementById("modal-reset").classList.remove("active"); }
+function confirmResetTitle(){
+  closeResetModal();
+  if(themePauseTimer){ clearTimeout(themePauseTimer); themePauseTimer = null; }
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  showScreen("s-menu");
+}
+
+function renderPlayers(){
+  document.getElementById("player-count").textContent = "× " + players.length;
+  const box = document.getElementById("player-chips");
+  box.innerHTML = "";
+  players.forEach((p,i)=>{
+    const el = document.createElement("span");
+    el.className = "chip";
+    el.innerHTML = `${p}${players.length>2?`<button onclick="removePlayer(${i})">×</button>`:""}`;
+    box.appendChild(el);
+  });
+}
+function addPlayer(){
+  const inp = document.getElementById("player-input");
+  const v = inp.value.trim();
+  if(!v) return;
+  players.push(v); inp.value = "";
+  renderPlayers();
+}
+function removePlayer(i){ players.splice(i,1); renderPlayers(); }
+
+// ========== 1. はぁって言うゲーム（点数なし・表現→相談して1つ回答・itoと同じ声色） ==========
+const HAA_DATA = [
+  { word:"はぁ？", scenes:["おこっている","あきれている","ねむたい","びっくりした","わかっていない","ためいき","うれしい","あつい"] },
+  { word:"えー", scenes:["おどろいた","ざんねん","うたがっている","いやだ","かんどうした","なやんでいる","しらけている","たのしみ"] },
+  { word:"わあ", scenes:["きれい！","こわい！","すごい！","あぶない！","うれしい！","びしょぬれ！","おどろき！","くやしい！"] },
+  { word:"やだ", scenes:["こわくて","はずかしくて","おこって","ねむくて","たのしくて","いたくて","くすぐったくて","べつにいいけど"] },
+  { word:"へえ", scenes:["かんしんした","きょうみがない","うたがっている","すごいね","しらなかった","どうでもいい","なるほど","ちょっとこわい"] },
+  { word:"すき", scenes:["だいすき！","はずかしい","ちょっとだけ","ふざけて","しんけんに","ねぼけながら","くやしいけど","ごはんが"] }
+];
+let haaStep = "select"; // select, pass, secret, act, answer, reveal
+let haaThemeIdx = 0;
+let haaActorIdx = 0;
+let haaSceneIdx = 0;
+let haaGuessIdx = null;
+let haaJudged = false;
+
+function openHaa(){
+  ensureAudio();
+  haaThemeIdx = Math.floor(Math.random()*HAA_DATA.length);
+  haaActorIdx = Math.floor(Math.random()*players.length);
+  haaStep = "select";
+  showScreen("s-haa");
+  renderHaa();
+}
+function startHaaRound(){
+  const scenes = HAA_DATA[haaThemeIdx].scenes;
+  haaSceneIdx = Math.floor(Math.random()*scenes.length);
+  haaGuessIdx = null;
+  haaJudged = false;
+  haaStep = "pass";
+  renderHaa();
+}
+function renderHaa(){
+  const body = document.getElementById("haa-body");
+  const foot = document.getElementById("haa-footer");
+  body.innerHTML = ""; foot.innerHTML = "";
+  const theme = HAA_DATA[haaThemeIdx];
+  const actor = players[haaActorIdx % players.length];
+
+  if(haaStep === "select"){
+    const tabs = document.createElement("div");
+    tabs.className = "chips";
+    HAA_DATA.forEach((d,i)=>{
+      const b = document.createElement("button");
+      b.className = "btn btn-sm";
+      b.style.background = i===haaThemeIdx ? "#f97316" : "#e2e8f0";
+      b.style.color = i===haaThemeIdx ? "#fff" : "#1e293b";
+      b.textContent = d.word;
+      b.onclick = ()=>{ haaThemeIdx = i; renderHaa(); };
+      tabs.appendChild(b);
+    });
+    body.appendChild(tabs);
+
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.textAlign = "center";
+    card.innerHTML = `<div style="font-size:44px;font-weight:900;color:#ea580c">${theme.word}</div><div style="font-size:13px;color:var(--muted)">タップで「${theme.word}」をはつおん</div>`;
+    card.onclick = ()=> speak(theme.word);
+    body.appendChild(card);
+
+    theme.scenes.forEach((s,i)=>{
+      const row = document.createElement("div");
+      row.className = "scene-item";
+      row.innerHTML = `<span class="scene-num">${i+1}</span><span>${s}</span>`;
+      body.appendChild(row);
+    });
+    foot.innerHTML = `<button class="btn btn-pri" onclick="startHaaRound()">このおだいで スタート！</button>`;
+  }
+  else if(haaStep === "pass"){
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div class="sub">ひょうげんするひと</div>
+      <div style="font-size:34px;font-weight:900">${actor} さんに<br>スマホを わたしてください</div>
+      <div style="font-size:14px;color:var(--muted)">ほかのひとは みないでね</div>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="haaStep='secret';renderHaa()">おだいを みる</button>`;
+  }
+  else if(haaStep === "secret"){
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div class="sub">${actor} さんの おだい</div>
+      <div class="big-word" style="color:#ea580c">${theme.word}</div>
+      <div style="font-size:28px;font-weight:900;background:#ffedd5;padding:12px 20px;border-radius:16px">「${theme.scenes[haaSceneIdx]}」</div>
+      <div style="font-size:13px;color:var(--muted)">おぼえたら ひょうげんタイムへ！</div>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="haaStep='act';renderHaa();speak(theme.word)">ひょうげんタイムへ</button>`;
+  }
+  else if(haaStep === "act"){
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div class="sub">${actor} さんが ひょうげんちゅう</div>
+      <div class="big-word" style="color:#ea580c">${theme.word}</div>
+      <div style="font-size:15px;font-weight:800;color:#475569">まわりのひとは みて・きいてから<br>みんなで そうだんしてね！</div>
+      <button class="btn btn-sm" onclick="speak(theme.word)">🔊 もういちどよむ</button>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="haaStep='answer';renderHaa()">みんなで 1つえらぶ</button>`;
+  }
+  else if(haaStep === "answer"){
+    const p = document.createElement("div");
+    p.style.fontWeight = "900";
+    p.textContent = "みんなで そうだんして、こたえを 1つ えらんでね";
+    body.appendChild(p);
+    theme.scenes.forEach((s,i)=>{
+      const b = document.createElement("button");
+      b.className = "pick-btn" + (haaGuessIdx===i ? " picked" : "");
+      b.style.width = "100%"; b.style.textAlign = "left";
+      b.innerHTML = `<span class="scene-num" style="margin-right:8px">${i+1}</span>${s}`;
+      b.onclick = ()=>{ haaGuessIdx = i; renderHaa(); };
+      body.appendChild(b);
+    });
+    foot.innerHTML = `<button class="btn btn-pri" ${haaGuessIdx===null?"disabled":""} onclick="haaStep='reveal';renderHaa()">こたえあわせ！</button>`;
+  }
+  else if(haaStep === "reveal"){
+    const isOk = haaGuessIdx === haaSceneIdx;
+    if(!haaJudged){
+      haaJudged = true;
+      if(isOk) playBobOk(); else playBobNg();
+    }
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div style="font-size:32px;font-weight:900;color:${isOk?"#16a34a":"#dc2626"}">${isOk ? "せいかい！" : "ざんねん！"}</div>
+      <div style="font-size:16px;font-weight:800">みんなの こたえ：${haaGuessIdx+1}. ${theme.scenes[haaGuessIdx]}</div>
+      <div style="font-size:24px;font-weight:900;background:#ffedd5;padding:12px 20px;border-radius:16px">せいかい：${haaSceneIdx+1}. ${theme.scenes[haaSceneIdx]}</div>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `
+      <button class="btn btn-gray" style="flex:1;height:56px" onclick="haaThemeIdx=Math.floor(Math.random()*HAA_DATA.length);haaActorIdx=(haaActorIdx+1)%players.length;haaStep='select';renderHaa()">おだいを かえる</button>
+      <button class="btn btn-pri" style="flex:1;height:56px;font-size:16px" onclick="haaActorIdx=(haaActorIdx+1)%players.length;startHaaRound()">つぎのひとへ</button>
+    `;
+  }
+}
+
+// ========== 2. ボブジテン（SEは前回の音に戻す） ==========
+const BOB_WORDS = [
+  "アイスクリーム","エレベーター","スマートフォン","サッカー","バナナ","ロボット","ケーキ","テレビ","ピアノ","タクシー",
+  "プール","カメラ","ソフトクリーム","ドーナツ","バス","ハンバーガー","ジュース","ランプ","オルゴール","チョコレート",
+  "カレーライス","パソコン","エアコン","エレキギター","キャンプ","スキー","テニス","バスケ","マジック","カレンダー"
+];
+let bobScores = {};
+let bobRound = 1;
+let bobTurnIdx = 0;
+let bobWord = "";
+let bobStep = "intro";
+
+function openBobjiten(){
+  ensureAudio();
+  bobScores = {};
+  players.forEach(p=> bobScores[p] = 0);
+  bobRound = 1;
+  bobTurnIdx = 0;
+  bobStep = "intro";
+  showScreen("s-bobjiten");
+  renderBob();
+}
+function pickBobWord(){
+  let next = bobWord;
+  while(next === bobWord && BOB_WORDS.length > 1){
+    next = BOB_WORDS[Math.floor(Math.random()*BOB_WORDS.length)];
+  }
+  bobWord = next;
+}
+function changeBobWord(){
+  pickBobWord();
+  renderBob();
+}
+function renderBob(){
+  document.getElementById("bob-round-pill").textContent = `R${bobRound} (${Math.min(bobTurnIdx+1,players.length)}/${players.length})`;
+  const body = document.getElementById("bob-body");
+  const foot = document.getElementById("bob-footer");
+  body.innerHTML = ""; foot.innerHTML = "";
+
+  if(bobStep === "intro"){
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div style="font-size:28px;font-weight:900;color:#ea580c">あそびかた</div>
+      <div style="font-size:16px;line-height:1.6;font-weight:700">
+        しゅつだいしゃは、<br>
+        <span style="color:#dc2626">おだいの なまえを いわないように</span><br>
+        みんなに せつめいしてください！<br><br>
+        あたったら <strong>○</strong>（+100てん）<br>
+        ちがったら <strong>×</strong>（おとだけ）<br><br>
+        全員が1回ずつ出題すると<br>1ラウンド しゅうりょうです。
+      </div>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="bobStep='pass';renderBob()">はじめる！</button>`;
+  }
+  else if(bobStep === "pass"){
+    const asker = players[bobTurnIdx];
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div class="sub">ラウンド ${bobRound} ／ ${bobTurnIdx+1}にんめ</div>
+      <div style="font-size:32px;font-weight:900">${asker} さんに<br>スマホを わたしてください</div>
+      <div style="font-size:14px;color:var(--muted)">ほかのひとは がめんを みないでね</div>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="pickBobWord();bobStep='play';renderBob()">もらったら タップ！</button>`;
+  }
+  else if(bobStep === "play"){
+    const asker = players[bobTurnIdx];
+    const box = document.createElement("div");
+    box.className = "big-box";
+    box.innerHTML = `
+      <div class="sub">しゅつだい：${asker}</div>
+      <div class="big-word" style="font-size:40px">${bobWord}</div>
+      <div style="font-size:14px;font-weight:800;color:#475569">おだいの なまえを いわないように<br>みんなに せつめいしてください</div>
+      <button class="btn btn-gray" style="max-width:240px;margin-top:6px" onclick="changeBobWord()">べつの おだいへ かえる</button>
+    `;
+    body.appendChild(box);
+    foot.innerHTML = `
+      <button class="btn btn-ok" onclick="playBobOk();bobStep='pick';renderBob()">○</button>
+      <button class="btn btn-ng" onclick="playBobNg()">×</button>
+    `;
+  }
+  else if(bobStep === "pick"){
+    const p = document.createElement("div");
+    p.style.fontWeight = "900"; p.style.fontSize = "18px";
+    p.textContent = "だれが あてた？（せいかいしゃ・しゅつだいしゃ 各+100てん）";
+    body.appendChild(p);
+    const grid = document.createElement("div");
+    grid.className = "grid-list";
+    players.forEach((name,i)=>{
+      const b = document.createElement("button");
+      b.className = "pick-btn";
+      b.textContent = name + (i===bobTurnIdx ? " (しゅつだい)" : "");
+      b.onclick = ()=>{
+        bobScores[name] = (bobScores[name]||0) + 100;
+        if(i !== bobTurnIdx){
+          const asker = players[bobTurnIdx];
+          bobScores[asker] = (bobScores[asker]||0) + 100;
+        }
+        if(bobTurnIdx + 1 >= players.length){
+          bobStep = "roundEnd";
+        } else {
+          bobTurnIdx++;
+          bobStep = "pass";
+        }
+        renderBob();
+      };
+      grid.appendChild(b);
+    });
+    body.appendChild(grid);
+  }
+  else if(bobStep === "roundEnd"){
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.innerHTML = `<div style="font-size:22px;font-weight:900;text-align:center;color:#ea580c;margin-bottom:10px">ラウンド ${bobRound} しゅうりょう！</div>`;
+    const sorted = [...players].sort((a,b)=>(bobScores[b]||0)-(bobScores[a]||0));
+    sorted.forEach((name,idx)=>{
+      const r = document.createElement("div");
+      r.className = "row"; r.style.justifyContent = "space-between"; r.style.padding = "6px 0";
+      r.innerHTML = `<strong>${idx+1}. ${name}</strong><span class="badge">${bobScores[name]||0} てん</span>`;
+      card.appendChild(r);
+    });
+    body.appendChild(card);
+    foot.innerHTML = `
+      <button class="btn btn-gray" style="flex:1;height:56px" onclick="confirmResetTitle()">おわり</button>
+      <button class="btn btn-pri" style="flex:1;height:56px;font-size:17px" onclick="bobRound++;bobTurnIdx=0;bobStep='pass';renderBob()">もう1ラウンド！</button>
+    `;
+  }
+}
+
+// ========== 3. ito（数字割り当て→テーマ発表「テーマは、、、○○」→難易度調整） ==========
+const ITO_THEMES = [
+  "つよい どうぶつ","にんきの たべもの","ひろい ばしょ","はやい のりもの","あまい おかし","こわい もの","ちいさい もの","おおきい もの",
+  "あつい もの","つめたい もの","たのしい あそび","やすい もの","たかい もの","かっこいい ヒーロー","きれいな けしき","くさい もの",
+  "いいにおいの もの","うるさい おと","しずかな ばしょ","むずかしい べんきょう","すきな どうぶつ","なつかしい もの","ほしい もの","げんきが出る もの",
+  "はやねしそうな もの","おこったら こわい ひと","やさしい ひと","めずらしい もの","ながい もの","まるい もの","ふかふかな もの","かたい もの",
+  "あかるい もの","くらい もの","すっぱい もの","からい もの","ねむくなる もの","たいせつな もの","ゆうめいな キャラ","しんせつな こうどう"
+];
+let itoTheme = "", itoCards = [], itoOrder = [], itoRevealed = false, itoScore = 0, itoStep = "check", itoCheckIdx = 0;
+
+function dealFriendlyNumbers(n){
+  let ranges;
+  if(n === 3){
+    ranges = [[1,8],[40,60],[90,100]];
+  } else if(n === 4){
+    ranges = [[1,12],[30,45],[58,74],[88,100]];
+  } else if(n === 5){
+    ranges = [[1,14],[24,38],[46,58],[68,82],[88,100]];
+  } else {
+    const step = 100 / n;
+    ranges = [];
+    for(let i=0;i<n;i++){
+      const lo = Math.floor(i*step)+1;
+      const hi = Math.max(lo, Math.floor((i+1)*step));
+      ranges.push([lo,hi]);
+    }
+  }
+  const nums = ranges.map(([lo,hi])=> lo + Math.floor(Math.random()*(hi-lo+1)));
+  for(let i=nums.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [nums[i],nums[j]] = [nums[j],nums[i]];
+  }
+  return nums;
+}
+function rollItoTheme(doSpeak=true){
+  let next = itoTheme;
+  while(next === itoTheme && ITO_THEMES.length > 1){
+    next = ITO_THEMES[Math.floor(Math.random()*ITO_THEMES.length)];
+  }
+  itoTheme = next;
+  document.getElementById("ito-theme").textContent = itoTheme;
+  if(doSpeak) speakThemeWithPause(itoTheme);
+}
+function openIto(){
+  ensureAudio();
+  itoScore = 0;
+  initItoNumbers();
+  showScreen("s-ito");
+}
+function initItoNumbers(){
+  itoTheme = ITO_THEMES[Math.floor(Math.random()*ITO_THEMES.length)];
+  document.getElementById("ito-theme").textContent = itoTheme;
+  const nums = dealFriendlyNumbers(players.length);
+  itoCards = players.map((p,i)=>({name:p, num:nums[i], shown:false}));
+  itoOrder = [];
+  itoRevealed = false;
+  itoStep = "check";
+  itoCheckIdx = 0;
+  renderIto();
+}
+function startItoThemePhase(){
+  itoStep = "sort";
+  renderIto();
+  speakThemeWithPause(itoTheme);
+}
+function renderIto(){
+  document.getElementById("ito-score").textContent = itoScore + "てん";
+  const showTheme = (itoStep !== "check");
+  document.getElementById("ito-theme-wrap").style.display = showTheme ? "block" : "none";
+  document.getElementById("ito-theme-ctl").style.display = showTheme ? "flex" : "none";
+
+  const body = document.getElementById("ito-body");
+  const foot = document.getElementById("ito-footer");
+  body.innerHTML = ""; foot.innerHTML = "";
+
+  if(itoStep === "check"){
+    const c = itoCards[itoCheckIdx];
+    const box = document.createElement("div");
+    box.className = "big-box";
+    if(!c.shown){
+      box.innerHTML = `
+        <div class="sub">すうじわりあて（${itoCheckIdx+1} / ${itoCards.length}）</div>
+        <div style="font-size:28px;font-weight:900">${c.name} さんに<br>スマホを わたしてください</div>
+        <button class="btn btn-blue" style="max-width:260px;margin-top:8px" onclick="itoCards[itoCheckIdx].shown=true;renderIto()">じぶんの すうじを みる</button>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="sub">${c.name} さんの すうじ</div>
+        <div class="big-word" style="font-size:76px;color:#2563eb">${c.num}</div>
+        <div style="font-size:13px;color:var(--muted)">おぼえたら かくして つぎのひとへ</div>
+      `;
+    }
+    body.appendChild(box);
+    const isLast = itoCheckIdx === itoCards.length - 1;
+    foot.innerHTML = `<button class="btn btn-pri" ${!c.shown?"disabled":""} onclick="if(${isLast}){startItoThemePhase();}else{itoCheckIdx++;renderIto();}">${isLast ? "ぜんいん完了！テーマ発表へ" : "かくして つぎのひとへ"}</button>`;
+  }
+  else if(itoStep === "sort"){
+    const info = document.createElement("div");
+    info.style.fontWeight = "900";
+    info.textContent = "ちいさい すうじの じゅんばんに タップしてね！";
+    body.appendChild(info);
+    const g = document.createElement("div");
+    g.className = "grid-list";
+    itoCards.forEach((c,i)=>{
+      const pos = itoOrder.indexOf(i);
+      const b = document.createElement("button");
+      b.className = "pick-btn" + (pos>=0 ? " picked" : "");
+      b.textContent = c.name + (pos>=0 ? ` (${pos+1}ばん)` : "");
+      b.onclick = ()=>{
+        if(pos>=0) itoOrder.splice(pos,1); else itoOrder.push(i);
+        renderIto();
+      };
+      g.appendChild(b);
+    });
+    body.appendChild(g);
+    foot.innerHTML = `<button class="btn btn-pri" ${itoOrder.length!==itoCards.length?"disabled":""} onclick="itoStep='result';renderIto()">オープン！</button>`;
+  }
+  else {
+    const sorted = [...itoCards].map((c,i)=>({...c,i})).sort((a,b)=>a.num-b.num);
+    let matchCount = 0;
+    itoOrder.forEach((idx,pos)=>{
+      const ok = sorted[pos].i === idx;
+      if(ok) matchCount++;
+      const row = document.createElement("div");
+      row.className = "panel row";
+      row.style.justifyContent = "space-between";
+      row.innerHTML = `<strong>${pos+1}. ${itoCards[idx].name} ${ok?"⭕":"❌"}</strong><span class="badge">${itoCards[idx].num}</span>`;
+      body.appendChild(row);
+    });
+    const allOk = matchCount === itoCards.length;
+    const gained = matchCount * 20 + (allOk ? 100 : 0);
+    if(!itoRevealed){
+      itoScore += gained;
+      itoRevealed = true;
+      if(allOk) playItoWin(); else playBobNg();
+    }
+    const msg = document.createElement("div");
+    msg.className = "panel";
+    msg.style.fontWeight = "900";
+    msg.style.textAlign = "center";
+    msg.style.fontSize = "19px";
+    msg.textContent = (allOk ? "ぜんいん せいかい！" : `${matchCount}にん せいかい`) + ` +${gained}てん`;
+    body.prepend(msg);
+    foot.innerHTML = `<button class="btn btn-pri" onclick="initItoNumbers()">つぎの ラウンド</button>`;
+  }
+}
+
+renderPlayers();
+</script>
+</body>
+</html>
